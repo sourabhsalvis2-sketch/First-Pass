@@ -1,0 +1,11 @@
+node_modules
+.next
+.env*.local
+.vercel
+
+tests/
+test-results/
+playwright-report/
+playwright.config.mjs
+.env.local
+.vercel/
