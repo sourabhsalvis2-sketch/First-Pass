@@ -80,7 +80,7 @@ export default async function Home({ searchParams }) {
   return (
     <>
       <section className="card hero">
-        <p className="eyebrow">{t.status === 'active' ? 'Live now' : t.status === 'finished' ? 'Finished' : 'Latest tournament'}</p>
+        <p className="eyebrow">{t.status === 'active' ? 'Live now' : t.status === 'final' ? 'Final over' : t.status === 'finished' ? 'Finished' : 'Latest tournament'}</p>
         <h1>{t.name}</h1>
         <p className="muted">{played} of {matches.length} matches played</p>
       </section>

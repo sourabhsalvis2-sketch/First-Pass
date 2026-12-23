@@ -27,11 +27,10 @@ async function q(builder) {
   if (error) fail(error.message);
   return data || [];
 }
+// Refreshes every page (public and admin) after a save, so each change shows at once
+// on every screen, not only after a second refresh.
 const publicPages = () => {
-  revalidatePath('/');
-  revalidatePath('/rules');
-  revalidatePath('/archive');
-  revalidatePath('/admin');
+  revalidatePath('/', 'layout');
 };
 function parseScore(raw) {
   if (raw === '') return null;
@@ -116,6 +115,8 @@ export async function createScorer(fd) {
       msg = error ? `Could not add scorer: ${error.message}` : `Scorer ${username} added`;
     }
   }
+  // Refresh every page first, so the new scorer shows the first time.
+  publicPages();
   // Report on the page instead of crashing, so the admin sees the reason.
   redirect(`/admin?v=access&msg=${encodeURIComponent(msg)}`);
 }
@@ -150,6 +151,7 @@ export async function resetScorerPassword(fd) {
 export async function removeScorer(fd) {
   await requireAdmin();
   await q(db().from('admin_account').delete().eq('id', str(fd, 'id')).eq('role', 'scorer').select());
+  publicPages();
 }
 
 // ----- Players -----
@@ -204,7 +206,7 @@ export async function setTournamentStatus(fd) {
   await requireAdmin();
   const status = str(fd, 'status');
   const tid = str(fd, 'tid');
-  const labels = { draft: 'Draft', active: 'Active', finished: 'Finished' };
+  const labels = { draft: 'Draft', active: 'Active', final: 'Final over', finished: 'Finished' };
   let msg;
   try {
     if (!labels[status]) fail('Invalid status');
@@ -512,8 +514,9 @@ export async function updateMatch(fd) {
 }
 
 // Schedule part of a fixture: date, time and venue (scores are saved separately).
+// Admins and scorers can both set the schedule.
 export async function updateSchedule(fd) {
-  await requireAdmin();
+  await requireStaff();
   const mid = str(fd, 'mid');
   const { data: match, error } = await db().from('matches').select('id').eq('id', mid).single();
   if (error || !match) fail('Match not found');

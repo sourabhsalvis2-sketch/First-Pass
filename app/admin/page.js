@@ -12,19 +12,18 @@ import { ClubBadge } from '@/components/FootballBall';
 import MatchForm from '@/components/MatchForm';
 import ScheduleForm from '@/components/ScheduleForm';
 import TypeToConfirm from '@/components/TypeToConfirm';
-import InfoEye from '@/components/InfoEye';
 
 export const dynamic = 'force-dynamic';
 
 const q = (p) => p.then((r) => r.data || []);
 const ALL_VIEWS = [
   { key: 'overview', label: 'Overview', master: true },
-  { key: 'tournaments', label: 'Tournaments', master: true },
+  { key: 'tournaments', label: 'Tournaments', master: false },
   { key: 'players', label: 'Players', master: true },
   { key: 'ratings', label: 'Ratings', master: false },
   { key: 'teams', label: 'Teams', master: true },
   { key: 'fixtures', label: 'Fixtures', master: false },
-  { key: 'standings', label: 'Standings', master: false },
+  { key: 'standings', label: 'Standings', master: true },
   { key: 'rules', label: 'Rules', master: true },
   { key: 'access', label: 'Access', master: true },
 ];
@@ -74,6 +73,18 @@ export default async function AdminPage({ searchParams }) {
 
   const scoreMap = new Map(ratingScores.map((s) => [`${s.player_id}:${s.voter_no}`, String(Number(s.score))]));
   const teamById = new Map(teams.map((x) => [x.id, x]));
+  // Keep the fixture order fixed: by date (undated last), then by home and away team name.
+  // Without this, saving a score could move a match to a different place in the list.
+  const teamName = (id) => teamById.get(id)?.name ?? '';
+  matches.sort((a, b) => {
+    if (a.match_date !== b.match_date) {
+      if (!a.match_date) return 1;
+      if (!b.match_date) return -1;
+      return a.match_date < b.match_date ? -1 : 1;
+    }
+    return teamName(a.home_team_id).localeCompare(teamName(b.home_team_id))
+      || teamName(a.away_team_id).localeCompare(teamName(b.away_team_id));
+  });
   const rosterByTeam = {};
   for (const r of rosters) (rosterByTeam[r.team_id] ||= []).push({ id: r.player_id, name: r.players?.name });
   const teamOfPlayer = new Map();
@@ -119,7 +130,8 @@ export default async function AdminPage({ searchParams }) {
       {/* With a tournament selected, its own tabs come first. Players, ratings, rules and access follow below. */}
       {(() => {
         const TOUR = ['teams', 'fixtures', 'standings', 'tournaments'];
-        const tourViews = t ? views.filter((v) => TOUR.includes(v.key)) : [];
+        // Scorers get only the Fixtures tab inside a tournament (no Settings, Teams or Standings).
+        const tourViews = t ? views.filter((v) => TOUR.includes(v.key) && (isMaster || v.key === 'fixtures')) : [];
         // Without an open tournament, only the tabs that do not depend on one are shown.
         const NO_TOURNAMENT = ['tournaments', 'players', 'ratings', 'rules', 'access'];
         // Inside a tournament, only its own tabs are shown.
@@ -156,14 +168,14 @@ export default async function AdminPage({ searchParams }) {
         </div>
       )}
 
-      {view === 'tournaments' && isMaster && (
+      {view === 'tournaments' && (isMaster || !t) && (
         <section className="card">
           <div className="card-head"><h2>Tournaments</h2></div>
           {!t && (
             <div className="archive-grid section-gap">
               {tournaments.length === 0 && <p className="muted">No tournaments yet. Create one below.</p>}
               {tournaments.map((x) => (
-                <Link key={x.id} href={`/admin?v=teams&t=${x.id}`} className="card archive-card mini-tile">
+                <Link key={x.id} href={`/admin?v=${isMaster ? 'teams' : 'fixtures'}&t=${x.id}`} className="card archive-card mini-tile">
                   <span className="eyebrow">{x.status}</span>
                   <h2>{x.name}</h2>
                   <p className="muted small">{x.squads_locked ? 'Squads locked' : 'Squads open'}</p>
@@ -171,7 +183,7 @@ export default async function AdminPage({ searchParams }) {
               ))}
             </div>
           )}
-          {!t && (
+          {!t && isMaster && (
             <form action={act.createTournament} className="row section-gap">
               <label>New tournament<input name="name" placeholder="e.g. Winter Cup 2026" required /></label>
               <div><button className="btn">Create</button></div>
@@ -182,9 +194,10 @@ export default async function AdminPage({ searchParams }) {
               <input type="hidden" name="tid" value={t.id} />
               <label>Status for {t.name}
                 <select name="status" defaultValue={t.status}>
-                  <option value="draft">Draft (hidden)</option>
-                  <option value="active">Active (shown on home)</option>
-                  <option value="finished">Finished (moves to archive)</option>
+                  <option value="draft">Draft</option>
+                  <option value="active">Active</option>
+                  <option value="final">Final over</option>
+                  <option value="finished">Finished</option>
                 </select>
               </label>
               <div><button className="btn">Save status</button></div>
@@ -230,7 +243,7 @@ export default async function AdminPage({ searchParams }) {
 
       {view === 'players' && isMaster && (
         <section className="card">
-          <div className="card-head"><h2>Players</h2><InfoEye>{players.length} registered</InfoEye></div>
+          <div className="card-head"><h2>Players</h2></div>
           {(
             <div className="danger-zone">
               <div>
@@ -387,7 +400,7 @@ export default async function AdminPage({ searchParams }) {
             <p className="muted">Open a tournament from the Tournaments tab first.</p>
           ) : (
             <>
-              <div className="card-head"><h2>Teams</h2><InfoEye>{teams.length} teams in {t.name}</InfoEye></div>
+              <div className="card-head"><h2>Teams</h2></div>
 
               <form action={act.createTeam} className="match stack section-gap" encType="multipart/form-data">
                 <input type="hidden" name="tid" value={t.id} />
@@ -476,7 +489,7 @@ export default async function AdminPage({ searchParams }) {
         <section className="card">
           {(
             <form action={act.saveRules} className="stack">
-              <div className="card-head"><h2>Rules page</h2><InfoEye>Same rules for every tournament</InfoEye></div>
+              <div className="card-head"><h2>Rules page</h2></div>
 
               <div className="grid three">
                 <label>Points for a win<input name="points_win" type="number" min="0" max="10" defaultValue={rules.points_win} /></label>
@@ -495,7 +508,7 @@ export default async function AdminPage({ searchParams }) {
 
       {view === 'access' && isMaster && (
         <section className="card">
-          <div className="card-head"><h2>Scorer accounts</h2><InfoEye>Scorers enter results, rate as their organizer number, and export CSV</InfoEye></div>
+          <div className="card-head"><h2>Scorer accounts</h2></div>
           <form action={act.createScorer} className="match stack">
             <strong>Create a scorer</strong>
             <div className="row">
@@ -537,7 +550,7 @@ export default async function AdminPage({ searchParams }) {
             <p className="muted">Open a tournament from the Tournaments tab first.</p>
           ) : (
             <>
-              <div className="card-head"><h2>Fixtures</h2><InfoEye>Double round robin, then a final between the top two</InfoEye></div>
+              <div className="card-head"><h2>Fixtures</h2></div>
               {isMaster && (
                 <div className="row">
                   <form action={act.generateFixtures}>
@@ -575,7 +588,6 @@ export default async function AdminPage({ searchParams }) {
                       <ScheduleForm
                         key={m.id}
                         action={act.updateSchedule}
-                        canEdit={isMaster}
                         mid={m.id}
                         title={`${m.stage === 'final' ? '🏆 Final · ' : ''}${home?.name ?? 'TBD'} vs ${away?.name ?? 'TBD'}`}
                         homeName={home?.name ?? 'Home'}
@@ -599,7 +611,7 @@ export default async function AdminPage({ searchParams }) {
                     const away = teamById.get(m.away_team_id);
                     return (
                       <MatchForm
-                        key={m.id}
+                        key={`${m.id}:${m.home_score}:${m.away_score}:${(scorers[`${m.id}:${m.home_team_id}`] || []).join('|')}:${(scorers[`${m.id}:${m.away_team_id}`] || []).join('|')}`}
                         action={act.updateMatch}
                         mid={m.id}
                         title={`${m.stage === 'final' ? '🏆 Final · ' : ''}${home?.name ?? 'TBD'} vs ${away?.name ?? 'TBD'}`}
@@ -634,7 +646,6 @@ export default async function AdminPage({ searchParams }) {
             <>
               <div className="card-head">
                 <h2>Standings</h2>
-                <InfoEye>{rules.points_win} for a win · {rules.points_draw} for a draw</InfoEye>
               </div>
               <div className="table-wrap section-gap">
                 <table>

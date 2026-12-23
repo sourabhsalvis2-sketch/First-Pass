@@ -57,7 +57,7 @@ export default async function LivePage({ searchParams }) {
     const { data } = await supa
       .from('tournaments')
       .select('id, name, status, created_at')
-      .eq('status', 'active')
+      .in('status', ['active', 'final'])
       .order('created_at', { ascending: false });
     const live = data || [];
     return (
@@ -104,7 +104,8 @@ export default async function LivePage({ searchParams }) {
   const teamById = new Map(teams.map((x) => [x.id, x]));
   const matchById = new Map(matches.map((m) => [m.id, m]));
   const played = matches.filter((m) => m.home_score != null).length;
-  const result = finalResult(teams, matches);
+  // The winner shows only once the tournament is "Final over" or "Finished", never while it is still active.
+  const result = t.status === 'final' || t.status === 'finished' ? finalResult(teams, matches) : null;
   const standings = computeStandings(teams, matches, rules);
   const fixtures = [...matches].sort(
     (a, b) =>
@@ -136,7 +137,7 @@ export default async function LivePage({ searchParams }) {
   return (
     <>
       <section className="card hero admin-hero">
-        <p className="eyebrow">{t.status === 'active' ? 'Live now' : 'Finished'}</p>
+        <p className="eyebrow">{t.status === 'active' ? 'Live now' : t.status === 'final' ? 'Final over' : 'Finished'}</p>
         <h1>{t.name}</h1>
         <p className="muted">{played} of {matches.length} matches played</p>
       </section>
