@@ -47,7 +47,7 @@ export default async function Home({ searchParams }) {
   const matches = (await supa.from('matches').select('*').eq('tournament_id', t.id)).data || [];
   const matchIds = matches.map((m) => m.id);
   const goals = matchIds.length
-    ? (await supa.from('goal_events').select('match_id, team_id, player_id, players(name)').in('match_id', matchIds)).data || []
+    ? (await supa.from('goal_events').select('match_id, team_id, player_id, players!player_id(name), assist_player_id, assist:players!assist_player_id(name)').in('match_id', matchIds)).data || []
     : [];
 
   const teamById = new Map(teams.map((x) => [x.id, x]));
@@ -58,6 +58,14 @@ export default async function Home({ searchParams }) {
     tally.set(g.player_id, e);
   }
   const top = [...tally.values()].sort((a, b) => b.goals - a.goals)[0];
+  const assistTally = new Map();
+  for (const g of goals) {
+    if (!g.assist_player_id) continue;
+    const e = assistTally.get(g.assist_player_id) || { name: g.assist?.name, assists: 0 };
+    e.assists++;
+    assistTally.set(g.assist_player_id, e);
+  }
+  const topAssist = [...assistTally.values()].sort((a, b) => b.assists - a.assists)[0];
 
   const upcoming = matches
     .filter((m) => m.home_score == null)
@@ -95,6 +103,18 @@ export default async function Home({ searchParams }) {
             </div>
           ) : (
             <p className="muted">No goals yet</p>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>Top assist</h2>
+          {topAssist ? (
+            <div className="big">
+              {topAssist.name}
+              <span>{topAssist.assists} assists</span>
+            </div>
+          ) : (
+            <p className="muted">No assists yet</p>
           )}
         </section>
 

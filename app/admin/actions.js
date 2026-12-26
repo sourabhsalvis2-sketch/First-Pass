@@ -481,9 +481,10 @@ export async function updateMatch(fd) {
     const each = fd.getAll(one).map((v) => String(v).trim()).filter(Boolean);
     return each.length ? each : parseNames(str(fd, list));
   };
+  // Each goal can have an optional assist dropdown (home_assist / away_assist), in the same order as the scorers.
   const sides = [
-    { teamId: match.home_team_id, names: pick('home_scorer', 'home_scorers') },
-    { teamId: match.away_team_id, names: pick('away_scorer', 'away_scorers') },
+    { teamId: match.home_team_id, names: pick('home_scorer', 'home_scorers'), assists: fd.getAll('home_assist').map((v) => String(v).trim()) },
+    { teamId: match.away_team_id, names: pick('away_scorer', 'away_scorers'), assists: fd.getAll('away_assist').map((v) => String(v).trim()) },
   ];
   const goals = [];
   for (const side of sides) {
@@ -491,10 +492,19 @@ export async function updateMatch(fd) {
     const squad = await q(
       db().from('team_players').select('player_id, players(name)').eq('team_id', side.teamId)
     );
-    for (const n of side.names) {
-      const hit = squad.find((r) => r.players?.name?.toLowerCase() === n.toLowerCase());
+    const findPlayer = (name) => squad.find((r) => r.players?.name?.toLowerCase() === name.toLowerCase());
+    for (const [i, n] of side.names.entries()) {
+      const hit = findPlayer(n);
       if (!hit) fail(`"${n}" is not in that team's squad`);
-      goals.push({ match_id: mid, player_id: hit.player_id, team_id: side.teamId });
+      const assistName = side.assists[i] || '';
+      let assistId = null;
+      if (assistName) {
+        const assist = findPlayer(assistName);
+        if (!assist) fail(`Assist "${assistName}" is not in that team's squad`);
+        if (assist.player_id === hit.player_id) fail(`${n} cannot be both the scorer and the assist`);
+        assistId = assist.player_id;
+      }
+      goals.push({ match_id: mid, player_id: hit.player_id, team_id: side.teamId, assist_player_id: assistId });
     }
   }
 

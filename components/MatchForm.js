@@ -14,14 +14,16 @@ function Club({ name, logo }) {
 }
 
 // One match card, shown as a scorecard with both logos. The score is the number of goals.
-// The "i" icon opens the scorers, like the main page. "+ Add goal" picks the scoring team and player.
+// The "i" icon opens the scorers, like the main page. "+ Add goal" picks the scoring team,
+// the player and an optional assist.
 export default function MatchForm({ action, mid, title, meta, homeName, awayName, homeLogo, awayLogo, homeSquad, awaySquad, initial }) {
   const [goals, setGoals] = useState(() => [
-    ...(initial.homeScorers || []).map((name) => ({ side: 'home', name })),
-    ...(initial.awayScorers || []).map((name) => ({ side: 'away', name })),
+    ...(initial.homeScorers || []).map((g) => ({ side: 'home', name: g.name, assist: g.assist || '' })),
+    ...(initial.awayScorers || []).map((g) => ({ side: 'away', name: g.name, assist: g.assist || '' })),
   ]);
   const [side, setSide] = useState('home');
   const [player, setPlayer] = useState('');
+  const [assist, setAssist] = useState('');
   const dialogRef = useRef(null);
   const formRef = useRef(null);
   const [pendingSave, setPendingSave] = useState(false);
@@ -36,10 +38,13 @@ export default function MatchForm({ action, mid, title, meta, homeName, awayName
   const homeGoals = goals.filter((g) => g.side === 'home');
   const awayGoals = goals.filter((g) => g.side === 'away');
   const squad = side === 'home' ? homeSquad : awaySquad;
+  // The assist can be any teammate except the scorer.
+  const assistChoices = squad.filter((n) => n !== player);
 
   function openDialog() {
     setSide('home');
     setPlayer('');
+    setAssist('');
     dialogRef.current?.showModal();
   }
 
@@ -50,11 +55,12 @@ export default function MatchForm({ action, mid, title, meta, homeName, awayName
   function pickSide(next) {
     setSide(next);
     setPlayer('');
+    setAssist('');
   }
 
   function addGoal() {
     if (!player) return;
-    setGoals([...goals, { side, name: player }]);
+    setGoals([...goals, { side, name: player, assist }]);
     setPendingSave(true);
     closeDialog();
   }
@@ -71,10 +77,16 @@ export default function MatchForm({ action, mid, title, meta, homeName, awayName
       <input type="hidden" name="home_score" value={homeGoals.length} />
       <input type="hidden" name="away_score" value={awayGoals.length} />
       {homeGoals.map((g, i) => (
-        <input key={`hs${i}`} type="hidden" name="home_scorer" value={g.name} />
+        <span key={`hs${i}`}>
+          <input type="hidden" name="home_scorer" value={g.name} />
+          <input type="hidden" name="home_assist" value={g.assist} />
+        </span>
       ))}
       {awayGoals.map((g, i) => (
-        <input key={`as${i}`} type="hidden" name="away_scorer" value={g.name} />
+        <span key={`as${i}`}>
+          <input type="hidden" name="away_scorer" value={g.name} />
+          <input type="hidden" name="away_assist" value={g.assist} />
+        </span>
       ))}
 
       <div className="fixture-head">
@@ -93,7 +105,7 @@ export default function MatchForm({ action, mid, title, meta, homeName, awayName
                 <ul>
                   {goals.map((g, i) => g.side === 'home' && (
                     <li key={i}>
-                      <span>{g.name}</span>
+                      <span>{g.name}{g.assist ? ` (assist: ${g.assist})` : ''}</span>
                       <button type="button" className="sc-del" aria-label={`Remove ${g.name} goal`} onClick={() => removeGoal(i)}>×</button>
                     </li>
                   ))}
@@ -101,7 +113,7 @@ export default function MatchForm({ action, mid, title, meta, homeName, awayName
                 <ul>
                   {goals.map((g, i) => g.side === 'away' && (
                     <li key={i}>
-                      <span>{g.name}</span>
+                      <span>{g.name}{g.assist ? ` (assist: ${g.assist})` : ''}</span>
                       <button type="button" className="sc-del" aria-label={`Remove ${g.name} goal`} onClick={() => removeGoal(i)}>×</button>
                     </li>
                   ))}
@@ -140,9 +152,17 @@ export default function MatchForm({ action, mid, title, meta, homeName, awayName
             <button type="button" className={side === 'away' ? 'active' : ''} aria-pressed={side === 'away'} onClick={() => pickSide('away')}>{awayName}</button>
           </div>
           <label>Player
-            <select value={player} onChange={(e) => setPlayer(e.target.value)}>
+            <select value={player} onChange={(e) => { setPlayer(e.target.value); setAssist(''); }}>
               <option value="">Choose a player</option>
               {squad.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <label>Assist (optional)
+            <select value={assist} disabled={!player} onChange={(e) => setAssist(e.target.value)}>
+              <option value="">No assist</option>
+              {assistChoices.map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
             </select>

@@ -63,7 +63,7 @@ export default async function AdminPage({ searchParams }) {
       ? q(supa.from('team_players').select('team_id, player_id, players(name), teams!inner(tournament_id)').eq('teams.tournament_id', t.id))
       : Promise.resolve([]),
     t && needTeams
-      ? q(supa.from('goal_events').select('match_id, team_id, players(name), matches!inner(tournament_id)').eq('matches.tournament_id', t.id))
+      ? q(supa.from('goal_events').select('match_id, team_id, players!player_id(name), assist:players!assist_player_id(name), matches!inner(tournament_id)').eq('matches.tournament_id', t.id))
       : Promise.resolve([]),
     needAccounts ? q(supa.from('admin_account').select('id, username, role, voter_no').order('id')) : Promise.resolve([]),
     getRules(),
@@ -92,7 +92,7 @@ export default async function AdminPage({ searchParams }) {
   const scorers = {};
   for (const g of goals) {
     const key = `${g.match_id}:${g.team_id}`;
-    (scorers[key] ||= []).push(g.players?.name);
+    (scorers[key] ||= []).push({ name: g.players?.name, assist: g.assist?.name || '' });
   }
   const allVoters = Array.from({ length: voterCount }, (_, i) => i + 1);
   // Scorers see and save only their own organizer column.
@@ -611,7 +611,7 @@ export default async function AdminPage({ searchParams }) {
                     const away = teamById.get(m.away_team_id);
                     return (
                       <MatchForm
-                        key={`${m.id}:${m.home_score}:${m.away_score}:${(scorers[`${m.id}:${m.home_team_id}`] || []).join('|')}:${(scorers[`${m.id}:${m.away_team_id}`] || []).join('|')}`}
+                        key={`${m.id}:${m.home_score}:${m.away_score}:${(scorers[`${m.id}:${m.home_team_id}`] || []).map((g) => `${g.name}>${g.assist}`).join('|')}:${(scorers[`${m.id}:${m.away_team_id}`] || []).map((g) => `${g.name}>${g.assist}`).join('|')}`}
                         action={act.updateMatch}
                         mid={m.id}
                         title={`${m.stage === 'final' ? '🏆 Final · ' : ''}${home?.name ?? 'TBD'} vs ${away?.name ?? 'TBD'}`}

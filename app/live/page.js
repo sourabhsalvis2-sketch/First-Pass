@@ -3,6 +3,7 @@ import { ClubBadge } from '@/components/FootballBall';
 import { finalResult } from '@/lib/final';
 import { computeStandings } from '@/lib/standings';
 import { getRules } from '@/lib/rules';
+import { goalLabel } from '@/lib/share';
 import { db } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -98,7 +99,7 @@ export default async function LivePage({ searchParams }) {
   const matches = (await supa.from('matches').select('*').eq('tournament_id', t.id)).data || [];
   const matchIds = matches.map((m) => m.id);
   const goals = matchIds.length
-    ? (await supa.from('goal_events').select('match_id, team_id, player_id, players(name)').in('match_id', matchIds)).data || []
+    ? (await supa.from('goal_events').select('match_id, team_id, player_id, players!player_id(name), assist_player_id, assist:players!assist_player_id(name)').in('match_id', matchIds)).data || []
     : [];
 
   const teamById = new Map(teams.map((x) => [x.id, x]));
@@ -120,7 +121,7 @@ export default async function LivePage({ searchParams }) {
     if (!m) continue;
     const side = g.team_id === m.home_team_id ? 'home' : 'away';
     const entry = scorersByMatch.get(g.match_id) || { home: [], away: [] };
-    entry[side].push(g.players?.name || 'Unknown');
+    entry[side].push(goalLabel(g.players?.name || 'Unknown', g.assist?.name));
     scorersByMatch.set(g.match_id, entry);
   }
 
@@ -131,6 +132,15 @@ export default async function LivePage({ searchParams }) {
     tally.set(g.player_id, e);
   }
   const scorers = [...tally.values()].sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name));
+
+  const assistTally = new Map();
+  for (const g of goals) {
+    if (!g.assist_player_id) continue;
+    const e = assistTally.get(g.assist_player_id) || { name: g.assist?.name || 'Unknown', team: teamById.get(g.team_id)?.name || '', assists: 0 };
+    e.assists++;
+    assistTally.set(g.assist_player_id, e);
+  }
+  const assisters = [...assistTally.values()].sort((a, b) => b.assists - a.assists || a.name.localeCompare(b.name));
 
   const tabHref = (v) => `/live?t=${t.id}&view=${v}`;
 
@@ -256,6 +266,34 @@ export default async function LivePage({ searchParams }) {
                         <span className="name-team">({s.team})</span>
                       </td>
                       <td className="pts">{s.goals}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {view === 'scorers' && (
+        <section className="card">
+          <div className="card-head"><h2>Top assists</h2><p>Assists so far</p></div>
+          {assisters.length === 0 ? (
+            <p className="muted section-gap">No assists yet.</p>
+          ) : (
+            <div className="table-wrap section-gap">
+              <table>
+                <thead>
+                  <tr><th>Player</th><th>Assists</th></tr>
+                </thead>
+                <tbody>
+                  {assisters.map((s, i) => (
+                    <tr key={`${s.name}-a${i}`}>
+                      <td className="name-cell">
+                        <span className="rank-no">{i + 1}.</span> {s.name}{' '}
+                        <span className="name-team">({s.team})</span>
+                      </td>
+                      <td className="pts">{s.assists}</td>
                     </tr>
                   ))}
                 </tbody>

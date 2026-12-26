@@ -18,7 +18,7 @@ export default async function MatchCard({ params }) {
   const [{ data: t }, { data: teams }, { data: goals }] = await Promise.all([
     supa.from('tournaments').select('name').eq('id', m.tournament_id).single(),
     supa.from('teams').select('id, name, logo_url').in('id', [m.home_team_id, m.away_team_id]),
-    supa.from('goal_events').select('match_id, team_id, players(name)').eq('match_id', m.id),
+    supa.from('goal_events').select('match_id, team_id, players!player_id(name), assist:players!assist_player_id(name)').eq('match_id', m.id),
   ]);
   const home = teams?.find((x) => x.id === m.home_team_id);
   const away = teams?.find((x) => x.id === m.away_team_id);
