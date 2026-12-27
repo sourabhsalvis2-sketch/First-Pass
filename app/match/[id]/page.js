@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/supabase';
 import { whatsappLink, siteUrl, scorersFor } from '@/lib/share';
+import { fetchGoals } from '@/lib/goals';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,10 +16,10 @@ export default async function MatchCard({ params }) {
   const { data: m } = await supa.from('matches').select('*').eq('id', params.id).maybeSingle();
   if (!m) notFound();
 
-  const [{ data: t }, { data: teams }, { data: goals }] = await Promise.all([
+  const [{ data: t }, { data: teams }, goals] = await Promise.all([
     supa.from('tournaments').select('name').eq('id', m.tournament_id).single(),
     supa.from('teams').select('id, name, logo_url').in('id', [m.home_team_id, m.away_team_id]),
-    supa.from('goal_events').select('match_id, team_id, players(name)').eq('match_id', m.id),
+    fetchGoals((b) => b.eq('match_id', m.id)),
   ]);
   const home = teams?.find((x) => x.id === m.home_team_id);
   const away = teams?.find((x) => x.id === m.away_team_id);

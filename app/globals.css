@@ -384,9 +384,10 @@ dialog .card::after { display: none; }
   background: var(--surface-2); border: 1px solid rgba(180, 200, 235, .25);
   box-shadow: 0 12px 30px rgba(0, 0, 0, .45); font-size: 12px;
 }
-.fixture-info .fixture-scorers { column-gap: 14px; grid-template-columns: max-content max-content; }
+/* A scorer with an assist is a long line, so the two sides share the box and wrap instead of running off a phone screen. */
+.fixture-info .fixture-scorers { column-gap: 14px; grid-template-columns: repeat(2, minmax(0, auto)); }
 .fixture-info .fixture-scorers ul { gap: 4px; }
-.fixture-info .fixture-scorers li { white-space: nowrap; overflow: visible; text-overflow: clip; }
+.fixture-info .fixture-scorers li { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.35; }
 .fixture-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 @media (max-width: 600px) {
   .fixture-card { padding: 14px 6px; gap: 4px; }
