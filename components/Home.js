@@ -71,7 +71,7 @@ export function Champions({ data, tid }) {
           </div>
         </div>
       </header>
-      <div className="band"><Link href={`/match/${final.id}`}><span className="what"><strong>See the final</strong><span>{[final.match_date && fullDay(final.match_date), final.venue].filter(Boolean).join(', ')}</span></span><Icon name="go" size={20} /></Link></div>
+      <section className="band" aria-label="The final"><Link href={`/match/${final.id}`}><span className="what"><strong>See the final</strong><span>{[final.match_date && fullDay(final.match_date), final.venue].filter(Boolean).join(', ')}</span></span><Icon name="go" size={20} /></Link></section>
       <main className="main">
         <div className="cols stack wide">
           <section className="w15">
@@ -126,12 +126,12 @@ export default function Home({ data, tid, others }) {
         </header>
       ))}
       {next && (
-        <div className="band">
+        <section className="band" aria-label="Next match">
           <Link href={`/match/${next.id}`}>
             <span className="what"><strong>Next {nextDay}{next.match_time ? ` at ${clock(next.match_time)}` : ''}</strong><span>{teamById.get(next.home_team_id)?.name} v {teamById.get(next.away_team_id)?.name}</span></span>
             <span className="logos"><TeamLogo team={teamById.get(next.home_team_id)} size={40} tile /><TeamLogo team={teamById.get(next.away_team_id)} size={40} tile /></span>
           </Link>
-        </div>
+        </section>
       )}
       <main className="main">
         <div className="cols three home-cols">

@@ -557,7 +557,7 @@ export default function MatchDesk({ first, who, back }) {
       <StaffTop who={who} on="/admin" back={back} aside={badge} hero={hero}>
         {cheer && <Cheer team={side[cheer.side]} who={cheer.who} />}
       </StaffTop>
-      <div className="facts only-desk">
+      <section className="facts only-desk" aria-label="About this match">
         <div>
           <span className="fact"><Icon name="day" size={22} />{snap.day}{snap.time && `, ${snap.time}`}</span>
           <span className="fact"><Icon name="pin" size={22} />{snap.venue || 'Venue to be set'}</span>
@@ -568,7 +568,7 @@ export default function MatchDesk({ first, who, back }) {
           {who.isMaster && <Link href="/admin/teams" className="link">Squads</Link>}
           <Link href={snap.next.href} className="link">{snap.next.short}</Link>
         </div>
-      </div>
+      </section>
       <main className={ask?.step === 'pens' ? 'main desk-main pens-main' : 'main desk-main'}>
         {!fix && ask?.step !== 'pens' && (
           <div role="group" aria-label="Show" className="seg only-phone">

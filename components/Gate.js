@@ -11,7 +11,7 @@ export default function Gate({ title, sub, children }) {
         <div className="in">
           <Link href="/" className="back"><Icon name="back" />All matches</Link>
           <div className="gate-id">
-            <img src="/crest.png" alt="First Pass crest" />
+            <img src="/crest.webp" alt="First Pass crest" />
             <div><h1 className="title">{title}</h1><p className="sub">{sub}</p></div>
           </div>
         </div>

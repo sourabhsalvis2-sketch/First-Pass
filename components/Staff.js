@@ -11,14 +11,14 @@ export function StaffTop({ who, on, title, sub, back, aside, right, hero, childr
     <header className="top staff">
       <Dots dark />
       <div className={hero ? 'in hero' : 'in'}>
-        <div className="top-links only-phone as-row">
+        <div className="top-links only-phone">
           {back
             ? <Link href={back[0]} className="back">{<Icon name="back" />}{back[1]}</Link>
-            : <span className="tname"><img src="/crest.png" alt="" /><span>{who.tname || 'First Pass'}</span></span>}
+            : <span className="tname"><img src="/crest.webp" alt="" /><span>{who.tname || 'First Pass'}</span></span>}
           {aside}
         </div>
         <div className="bar only-desk as-flex">
-          <Link href="/admin" className="brand"><img src="/crest.png" alt="First Pass crest" /><span><strong>First Pass</strong><span><span>{who.tname}</span></span></span></Link>
+          <Link href="/admin" className="brand"><img src="/crest.webp" alt="First Pass crest" /><span><strong>First Pass</strong><span><span>{who.tname}</span></span></span></Link>
           <nav className="menu" aria-label="Main">
             {shown(who).map(([href, label]) => <Link key={href} href={href} aria-current={href === on ? 'page' : undefined}>{label}</Link>)}
             <Link href={who.publicHref || '/'}>Public site</Link>

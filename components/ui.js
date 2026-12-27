@@ -9,7 +9,7 @@ export { default as Squads } from './Squads';
 import { byDay, pensLine, scoreOf, stateOf, winnerOf } from '@/lib/matches';
 import { clock, dayWord, longDay } from '@/lib/time';
 
-export const CREST = process.env.COMMUNITY_LOGO_URL || '/crest.png';
+export const CREST = process.env.COMMUNITY_LOGO_URL || '/crest.webp';
 
 const NAV = [['/', 'Matches', 'ball'], ['/table', 'Table', 'table'], ['/scorers', 'Scorers', 'boot'], ['/more', 'More', 'more']];
 // Pages about an older tournament keep its id in every link, so the menu stays inside it.
@@ -38,7 +38,7 @@ export function Top({ name, on, tid, title, titleDesk, sub, back, hero, h1Brand,
     <header className="top">
       <Dots />
       <div className={`in${hero ? ' hero' : ''}${back ? ' back-first' : ''}`}>
-        {back && <Link href={back[0]} className="back only-phone as-back"><Icon name="back" />{back[1]}</Link>}
+        {back && <Link href={back[0]} className="back only-phone"><Icon name="back" />{back[1]}</Link>}
         <div className={back ? 'bar only-desk as-flex' : 'bar'}>
           <Brand name={name} as={h1Brand ? 'h1' : 'span'} href={keep('/', tid)} />
           <Menu on={on} tid={tid} />

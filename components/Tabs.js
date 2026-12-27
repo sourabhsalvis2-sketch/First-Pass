@@ -13,7 +13,7 @@ export default function Tabs({ tabs, label = 'Show', wide = false, first = 0 }) 
       <div className={wide ? 'cols tabs-wide' : ''}>
         {tabs.map((t, i) => (
           <section key={t.name} className={on === i ? '' : wide ? 'off-phone' : 'off'}>
-            {wide && <h2 className="h2 only-desk">{t.name}</h2>}
+            {wide && <><h2 className="h2 only-desk">{t.name}</h2><h2 className="sr only-phone">{t.name}</h2></>}
             {t.body}
           </section>
         ))}

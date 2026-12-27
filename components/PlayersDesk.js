@@ -130,7 +130,7 @@ export default function PlayersDesk({ who, tid, players: first, raters, teams, l
                   {found.map((p, i) => (
                     <tr key={p.id} className={found[i + 1] && found[i + 1].team?.id !== p.team?.id ? 'last' : ''}>
                       <th scope="row">{p.name}</th>
-                      <td>{p.team ? <span className="v-line"><TeamLogo team={p.team} size={28} /><span>{p.team.name}</span></span> : <span className="quiet">No team</span>}</td>
+                      <td>{p.team ? <span className="v-line"><span><TeamLogo team={p.team} size={28} />{p.team.name}</span></span> : <span className="quiet">No team</span>}</td>
                       {raters.map((r) => (
                         <td key={r.no}><RateBox player={p} rater={r} value={p.scores[r.no]} onError={setBad}
                           onSaved={(id, no, score, got) => { setBad(''); setSaved((x) => ({ ...x, [id]: { average: got.average, level: got.level || '', scores: { ...x[id]?.scores, [no]: score } } })); }} /></td>

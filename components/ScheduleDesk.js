@@ -54,6 +54,7 @@ export default function ScheduleDesk({ who, tid, days, venue, teams, missing, fi
               <span>{venue ? <><strong>{venue}</strong><span className="only-phone as-inline"> for every match</span><span className="only-desk as-inline"> is the venue for every match</span></> : 'The matches have different venues'}</span>
               <button type="button" className="link" onClick={() => { clear(); setPlace(venue); setOpen('venue'); }}><span className="only-phone">Change</span><span className="only-desk">Change it for all {left.length}</span></button>
             </div>
+            <h2 className="sr">Matches left to play</h2>
             <div className="only-phone">
               {days.map((d) => (
                 <div key={d.day}>
@@ -72,7 +73,7 @@ export default function ScheduleDesk({ who, tid, days, venue, teams, missing, fi
               <tbody>
                 {left.map((m) => (
                   <tr key={m.id}>
-                    <th scope="row"><div className="v-line"><TeamLogo team={m.home} size={30} /><span>{m.home.name}</span><i>v</i><TeamLogo team={m.away} size={30} /><span>{m.away.name}</span>{m.final && <span className="calm">Final</span>}</div></th>
+                    <th scope="row"><div className="v-line"><span><TeamLogo team={m.home} size={30} />{m.home.name}</span><i>v</i><span><TeamLogo team={m.away} size={30} />{m.away.name}</span>{m.final && <b className="calm">Final</b>}</div></th>
                     <td><input className="input" type="date" aria-label={`Date, ${name(m)}`} value={now(m).date} onChange={set(m, 'date')} /></td>
                     <td><input className="input" type="time" aria-label={`Time, ${name(m)}`} value={now(m).time} onChange={set(m, 'time')} /></td>
                     <td><input className="input" aria-label={`Venue, ${name(m)}`} value={now(m).venue} maxLength={120} onChange={set(m, 'venue')} /></td>
