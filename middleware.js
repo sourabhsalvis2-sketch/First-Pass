@@ -17,6 +17,7 @@ export function middleware(req) {
   }
   const res = NextResponse.next();
   // Opening a tournament keeps it picked on the other admin pages for the rest of the day.
+  // Links with ?t= have prefetch off, or only showing them would already pick one.
   const t = searchParams.get('t');
   if (t && /^[\w-]{1,64}$/.test(t)) res.cookies.set('adm_t', t, { path: '/admin', httpOnly: true, sameSite: 'strict', maxAge: 16 * 60 * 60 });
   return res;
