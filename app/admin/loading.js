@@ -1,8 +1,4 @@
-// Shown straight away when switching admin tabs, while the new tab's data loads.
+// Shown straight away when moving between the scorer and admin pages.
 export default function Loading() {
-  return (
-    <section className="card empty" aria-busy="true">
-      <p className="muted">Loading…</p>
-    </section>
-  );
+  return <div className="page"><header className="top staff"><div className="in"><p className="title">Loading</p></div></header></div>;
 }

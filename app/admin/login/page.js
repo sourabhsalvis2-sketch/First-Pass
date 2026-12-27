@@ -1,37 +1,16 @@
-import Link from 'next/link';
-import { db } from '@/lib/supabase';
-import { login } from './actions';
+import Gate from '@/components/Gate';
+import SignInForm from './SignInForm';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Sign in' };
 
-const MSG = {
-  invalid: 'Wrong username or password.',
-  locked: 'Too many failed attempts. Try again in 2 minutes.',
-};
-
-export default async function LoginPage({ searchParams }) {
-  // Usernames come from the account list, so they can be picked from the dropdown.
-  const { data } = await db().from('admin_account').select('username, role').order('id');
-  const accounts = data || [];
-
+export default function LoginPage({ searchParams }) {
   return (
-    <section className="card narrow">
-      <h1>Admin Login</h1>
-      {searchParams?.recovered && <p className="success">Password reset. Sign in with your new password.</p>}
-      {searchParams?.error && <p className="error">{MSG[searchParams.error] || 'Login failed.'}</p>}
-      <form action={login} className="stack">
-        <label>Username
-          <select name="username" required defaultValue="">
-            <option value="" disabled>Choose a username</option>
-            {accounts.map((a) => (
-              <option key={a.username} value={a.username}>{a.username}</option>
-            ))}
-          </select>
-        </label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        <button className="btn">Admin Login</button>
-      </form>
-      <p className="center section-gap"><Link href="/admin/recover" className="muted small">Forgot password?</Link></p>
-    </section>
+    <Gate title="Sign in" sub="For scorers and organizers">
+      {searchParams?.recovered && <p className="box say" role="status">Your new password is saved. Sign in with it.</p>}
+      {searchParams?.out && <p className="box say" role="status">You&apos;re signed out.</p>}
+      <SignInForm next={String(searchParams?.next || '')} />
+      <p className="quiet">Only scorers and organizers sign in. Everyone can see the scores without an account.</p>
+    </Gate>
   );
 }

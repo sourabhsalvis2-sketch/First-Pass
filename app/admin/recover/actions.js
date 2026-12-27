@@ -8,35 +8,35 @@ import { hashPassword } from '@/lib/auth';
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 2;
 const digest = (s) => createHash('sha256').update(String(s)).digest();
+const NOT_SET_UP = { error: 'The site has no recovery key yet. Whoever hosts it can add one as ADMIN_RECOVERY_KEY in the hosting settings.' };
+const LOCKED = { error: 'Too many wrong recovery keys. Wait 2 minutes, then try again.', at: 'key' };
 
-// Resets the master admin password using the recovery key stored in ADMIN_RECOVERY_KEY.
-// Wrong keys count toward the same lock as normal sign-in attempts.
-export async function recoverMaster(formData) {
+// Gives the main admin a new password, for whoever knows the recovery key stored in ADMIN_RECOVERY_KEY.
+// Wrong keys count toward the same lock as wrong passwords.
+export async function recoverMaster(_, formData) {
   // Trim both sides, so a stray space in the settings or in the form doesn't cause a false "wrong key".
   const key = String(formData.get('key') || '').trim();
   const next = String(formData.get('next') || '');
   const confirm = String(formData.get('confirm') || '');
   const expected = (process.env.ADMIN_RECOVERY_KEY || '').trim();
 
-  if (!expected) redirect('/admin/recover?error=disabled');
-  if (next.length < 8) redirect('/admin/recover?error=short');
-  if (next !== confirm) redirect('/admin/recover?error=mismatch');
+  if (!expected) return NOT_SET_UP;
+  if (next.length < 8) return { error: 'The new password needs at least 8 characters.', at: 'next' };
+  if (next !== confirm) return { error: 'The two new passwords are different. Type the same one twice.', at: 'next' };
 
   const supa = db();
   const { data: acc } = await supa.from('admin_account').select('*').eq('id', 1).maybeSingle();
-  if (!acc) redirect('/admin/recover?error=disabled');
-  if (acc.locked_until && new Date(acc.locked_until) > new Date()) redirect('/admin/recover?error=locked');
+  if (!acc) return NOT_SET_UP;
+  if (acc.locked_until && new Date(acc.locked_until) > new Date()) return LOCKED;
 
   if (!timingSafeEqual(digest(key), digest(expected))) {
     const fails = (acc.failed_attempts || 0) + 1;
     const lock = fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MINUTES * 60000).toISOString() : null;
     await supa.from('admin_account').update({ failed_attempts: lock ? 0 : fails, locked_until: lock }).eq('id', 1);
-    redirect(lock ? '/admin/recover?error=locked' : '/admin/recover?error=key');
+    return lock ? LOCKED : { error: 'That recovery key is wrong. Check capital letters and try again. After 5 wrong tries you have to wait 2 minutes.', at: 'key' };
   }
 
-  await supa
-    .from('admin_account')
-    .update({ password_hash: hashPassword(next), failed_attempts: 0, locked_until: null })
-    .eq('id', 1);
+  const { error } = await supa.from('admin_account').update({ password_hash: hashPassword(next), failed_attempts: 0, locked_until: null }).eq('id', 1);
+  if (error) return { error: 'The new password wasn\'t saved. Try again.' };
   redirect('/admin/login?recovered=1');
 }
