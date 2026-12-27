@@ -3,6 +3,7 @@ import { ClubBadge } from '@/components/FootballBall';
 import { finalResult } from '@/lib/final';
 import { computeStandings } from '@/lib/standings';
 import { getRules } from '@/lib/rules';
+import { fetchGoals } from '@/lib/goals';
 import { goalLabel } from '@/lib/share';
 import { db } from '@/lib/supabase';
 
@@ -99,7 +100,7 @@ export default async function LivePage({ searchParams }) {
   const matches = (await supa.from('matches').select('*').eq('tournament_id', t.id)).data || [];
   const matchIds = matches.map((m) => m.id);
   const goals = matchIds.length
-    ? (await supa.from('goal_events').select('match_id, team_id, player_id, players!player_id(name), assist_player_id, assist:players!assist_player_id(name)').in('match_id', matchIds)).data || []
+    ? await fetchGoals((b) => b.in('match_id', matchIds))
     : [];
 
   const teamById = new Map(teams.map((x) => [x.id, x]));

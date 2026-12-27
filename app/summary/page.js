@@ -3,6 +3,7 @@ import { db } from '@/lib/supabase';
 import { computeStandings } from '@/lib/standings';
 import { getRules } from '@/lib/rules';
 import { whatsappLink, siteUrl, scorersFor } from '@/lib/share';
+import { fetchGoals } from '@/lib/goals';
 import { ClubBadge } from '@/components/FootballBall';
 
 export const dynamic = 'force-dynamic';
@@ -47,7 +48,7 @@ export default async function Home({ searchParams }) {
   const matches = (await supa.from('matches').select('*').eq('tournament_id', t.id)).data || [];
   const matchIds = matches.map((m) => m.id);
   const goals = matchIds.length
-    ? (await supa.from('goal_events').select('match_id, team_id, player_id, players!player_id(name), assist_player_id, assist:players!assist_player_id(name)').in('match_id', matchIds)).data || []
+    ? await fetchGoals((b) => b.in('match_id', matchIds))
     : [];
 
   const teamById = new Map(teams.map((x) => [x.id, x]));
@@ -99,7 +100,7 @@ export default async function Home({ searchParams }) {
           {top ? (
             <div className="big">
               {top.name}
-              <span>{top.goals} goals</span>
+              <span>{top.goals} {top.goals === 1 ? 'goal' : 'goals'}</span>
             </div>
           ) : (
             <p className="muted">No goals yet</p>
@@ -111,7 +112,7 @@ export default async function Home({ searchParams }) {
           {topAssist ? (
             <div className="big">
               {topAssist.name}
-              <span>{topAssist.assists} assists</span>
+              <span>{topAssist.assists} {topAssist.assists === 1 ? 'assist' : 'assists'}</span>
             </div>
           ) : (
             <p className="muted">No assists yet</p>

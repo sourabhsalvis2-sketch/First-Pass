@@ -10,6 +10,7 @@ import * as act from './actions';
 import ConfirmForm from '@/components/ConfirmForm';
 import { ClubBadge } from '@/components/FootballBall';
 import MatchForm from '@/components/MatchForm';
+import { fetchGoals } from '@/lib/goals';
 import ScheduleForm from '@/components/ScheduleForm';
 import TypeToConfirm from '@/components/TypeToConfirm';
 
@@ -63,7 +64,7 @@ export default async function AdminPage({ searchParams }) {
       ? q(supa.from('team_players').select('team_id, player_id, players(name), teams!inner(tournament_id)').eq('teams.tournament_id', t.id))
       : Promise.resolve([]),
     t && needTeams
-      ? q(supa.from('goal_events').select('match_id, team_id, players!player_id(name), assist:players!assist_player_id(name), matches!inner(tournament_id)').eq('matches.tournament_id', t.id))
+      ? fetchGoals((b) => b.eq('matches.tournament_id', t.id), 'matches!inner(tournament_id)')
       : Promise.resolve([]),
     needAccounts ? q(supa.from('admin_account').select('id, username, role, voter_no').order('id')) : Promise.resolve([]),
     getRules(),

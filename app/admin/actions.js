@@ -10,6 +10,7 @@ import { hashPassword, verifyPassword } from '@/lib/auth';
 import { isValidRating, tierFor } from '@/lib/tiers';
 import { computeStandings } from '@/lib/standings';
 import { getRules } from '@/lib/rules';
+import { hasAssistColumn } from '@/lib/goals';
 
 const str = (fd, k) => String(fd.get(k) ?? '').trim();
 // Cleans a pasted name: removes hidden invisible characters and list numbers like "12." or "3)".
@@ -506,6 +507,15 @@ export async function updateMatch(fd) {
       }
       goals.push({ match_id: mid, player_id: hit.player_id, team_id: side.teamId, assist_player_id: assistId });
     }
+  }
+
+  // Before add_goal_assists.sql is run, goals save without assists; an assist then stops the save
+  // before anything is changed, so no goals are lost.
+  if (!(await hasAssistColumn())) {
+    if (goals.some((g) => g.assist_player_id)) {
+      fail('Assists need a one-time database update (add_goal_assists.sql). Save without the assist for now.');
+    }
+    for (const g of goals) delete g.assist_player_id;
   }
 
   await q(
