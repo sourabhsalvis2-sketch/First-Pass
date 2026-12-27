@@ -1,53 +1,20 @@
-import Link from 'next/link';
-import { db } from '@/lib/supabase';
-import { finalResult } from '@/lib/final';
+import { BottomNav, PastRow, Top } from '@/components/ui';
+import { pastTournaments } from '@/lib/past';
+import { pickTournament } from '@/lib/tournament';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Past tournaments' };
 
 export default async function Archive() {
-  const supa = db();
-  // Finished tournaments are listed here. The champion is the winner of the final only,
-  // never the league leader.
-  const { data: list } = await supa
-    .from('tournaments')
-    .select('*')
-    .eq('status', 'finished')
-    .order('created_at', { ascending: false });
-  const tournaments = list || [];
-
-  const rows = await Promise.all(
-    tournaments.map(async (t) => {
-      const teams = (await supa.from('teams').select('id, name').eq('tournament_id', t.id)).data || [];
-      const matches = (await supa.from('matches').select('*').eq('tournament_id', t.id)).data || [];
-      const result = finalResult(teams, matches);
-      return { t, result };
-    })
-  );
-
+  const [{ t }, past] = await Promise.all([pickTournament(), pastTournaments()]);
   return (
-    <>
-      <section className="card hero">
-        <h1>Past Tournaments</h1>
-      </section>
-
-      {rows.length === 0 ? (
-        <section className="card empty">
-          <p className="muted">No finished tournaments yet.</p>
-        </section>
-      ) : (
-        <div className="archive-grid">
-          {rows.map(({ t, result }) => (
-            <Link key={t.id} href={`/?t=${t.id}`} className="card archive-card">
-              <span className="eyebrow">{new Date(t.created_at).getFullYear()}</span>
-              <h2>{t.name}</h2>
-              <p className="archive-champ">
-                🏆 {result?.winner || 'Champion not decided'}
-              </p>
-              {result?.runnerUp && <p className="muted small">Runner-up: {result.runnerUp}</p>}
-            </Link>
-          ))}
-        </div>
-      )}
-    </>
+    <div className="page">
+      <Top name={t?.name} on="/more" title="Past tournaments" />
+      <main className="main snug">
+        {past.length === 0 && <p className="quiet">No finished tournaments yet.</p>}
+        <div className="past-list">{past.map((p) => <PastRow key={p.t.id} {...p} />)}</div>
+      </main>
+      <BottomNav on="/more" />
+    </div>
   );
 }

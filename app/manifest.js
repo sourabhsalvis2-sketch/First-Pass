@@ -3,13 +3,13 @@ export default function manifest() {
   return {
     name: 'First Pass Football Pooling Group',
     short_name: 'First Pass',
-    description: 'Fixtures, standings, scores, top scorers and rules.',
+    description: 'Live scores, matches, the table and top scorers.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#0b3a22',
-    theme_color: '#0b3a22',
+    background_color: '#D0281C',
+    theme_color: '#D0281C',
     icons: [
-      { src: '/icon.jpg', sizes: '512x512', type: 'image/jpeg', purpose: 'any' },
+      { src: '/icon.jpg', sizes: '640x640', type: 'image/jpeg', purpose: 'any' },
     ],
   };
 }

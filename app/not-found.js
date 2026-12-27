@@ -1,13 +1,17 @@
 import Link from 'next/link';
+import { BottomNav, Top } from '@/components/ui';
 
 export default function NotFound() {
   return (
-    <section className="card empty">
-      <h1>Page not found</h1>
-      <p className="muted">The page you opened does not exist or has moved.</p>
-      <div className="row section-gap" style={{ justifyContent: 'center' }}>
-        <Link href="/" className="btn">Go to the league</Link>
-      </div>
-    </section>
+    <div className="page">
+      <Top title="This page isn't here" sub="This link is old or invalid." huge />
+      <main className="main">
+        <div className="stack narrow">
+          <Link href="/" className="btn">See the matches</Link>
+          <Link href="/table" className="btn line">See the table</Link>
+        </div>
+      </main>
+      <BottomNav />
+    </div>
   );
 }

@@ -1,77 +1,119 @@
-import Link from 'next/link';
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import Icon from '@/components/Icon';
+import KeepFresh from '@/components/KeepFresh';
+import MatchHero from '@/components/MatchHero';
+import TeamLogo from '@/components/TeamLogo';
+import { BottomNav, Calm, MatchRow, Playing, Squads, Top } from '@/components/ui';
 import { db } from '@/lib/supabase';
-import { whatsappLink, siteUrl, scorersFor } from '@/lib/share';
-import { fetchGoals } from '@/lib/goals';
+import { byKickoff, pensLine, scoreOf, stateOf } from '@/lib/matches';
+import { whatsappLink } from '@/lib/share';
+import { clock, clockOf, longDay, whenWords } from '@/lib/time';
+import { latestGoal, loadTournament, namesOf, pickTournament, scorerName, stampOf } from '@/lib/tournament';
 
 export const dynamic = 'force-dynamic';
 
-function fmtDate(d) {
-  if (!d) return 'Date TBA';
-  return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const load = cache(async (id) => {
+  const { data: found } = await db().from('matches').select('id, tournament_id').eq('id', id).maybeSingle();
+  if (!found) return null;
+  const { t, isDefault } = await pickTournament(found.tournament_id);
+  if (!t) return null;
+  const data = await loadTournament(t);
+  const m = data.matches.find((x) => x.id === found.id);
+  const home = m && data.teamById.get(m.home_team_id);
+  const away = m && data.teamById.get(m.away_team_id);
+  if (!home || !away) return null;
+  return { ...data, tid: isDefault ? null : t.id, m, home, away };
+});
+
+export async function generateMetadata({ params }) {
+  const d = await load(params.id);
+  if (!d) return {};
+  const s = scoreOf(d.m, d.goals);
+  const title = s ? `${d.home.name} ${s.home}–${s.away} ${d.away.name}` : `${d.home.name} v ${d.away.name}`;
+  return { title, openGraph: { title, description: d.t.name } };
 }
 
-export default async function MatchCard({ params }) {
-  const supa = db();
-  const { data: m } = await supa.from('matches').select('*').eq('id', params.id).maybeSingle();
-  if (!m) notFound();
+export default async function MatchPage({ params }) {
+  const d = await load(params.id);
+  if (!d) notFound();
+  const { t, tid, m, home, away, teamById, matches, goals } = d;
+  const state = stateOf(m);
+  const score = scoreOf(m, goals);
+  const mine = goals.filter((g) => g.match_id === m.id);
 
-  const [{ data: t }, { data: teams }, goals] = await Promise.all([
-    supa.from('tournaments').select('name').eq('id', m.tournament_id).single(),
-    supa.from('teams').select('id, name, logo_url').in('id', [m.home_team_id, m.away_team_id]),
-    fetchGoals((b) => b.eq('match_id', m.id)),
-  ]);
-  const home = teams?.find((x) => x.id === m.home_team_id);
-  const away = teams?.find((x) => x.id === m.away_team_id);
-  const scorers = scorersFor(goals || [], m);
-  const played = m.home_score != null;
+  const { data: roster } = await db().from('team_players').select('team_id, players(name)').in('team_id', [home.id, away.id]);
+  const squads = new Map([home, away].map((x) => [x.id, (roster || []).filter((r) => r.team_id === x.id).map((r) => r.players?.name).filter(Boolean).sort((a, b) => a.localeCompare(b))]));
 
-  const badge = (team) =>
-    team?.logo_url ? <img src={team.logo_url} alt="" className="match-logo" /> : <span className="ph match-logo">{team?.name?.[0]}</span>;
+  // The score after each goal. Older results can have goals without a scorer; then the count isn't known.
+  const known = state !== 'done' || mine.length === score.home + score.away;
+  let h = 0;
+  let a = 0;
+  const list = mine.map((g) => {
+    const side = g.team_id === home.id ? 'home' : 'away';
+    if (side === 'home') h += 1; else a += 1;
+    return { key: g.goal_key, side, at: known ? `${h}–${a}` : '', who: scorerName(g), own: g.own_goal, assist: g.assist?.name };
+  });
+
+  const before = matches.filter((x) => x.id !== m.id && stateOf(x) === 'done' && [x.home_team_id, x.away_team_id].every((id) => id === home.id || id === away.id)).sort(byKickoff).pop();
+  const since = m.match_time ? clock(m.match_time) : clockOf(m.started_at);
+  const pens = pensLine(m, home.name, away.name);
+  const share = whatsappLink({ tournament: t.name, home, away, match: m, score, pens, names: score ? namesOf(m, goals) : null, when: state === 'next' ? [whenWords(m), m.venue].filter(Boolean).join(', ') : '' });
+  const button = <a className="btn navy" href={share} target="_blank" rel="noopener noreferrer"><Icon name="share" size={22} />Share this {state === 'done' ? 'result' : 'match'} on WhatsApp</a>;
+
+  const hero = (
+    <>
+      <div className="state">
+        {state === 'playing' && <><Playing /><span>{[m.venue, since && `since ${since}`].filter(Boolean).join(', ')}</span></>}
+        {state === 'next' && <><Calm>{whenWords(m)}</Calm><span>{m.venue}</span></>}
+        {state === 'done' && <><Calm>Finished</Calm><span>{[m.venue, m.match_date && longDay(m.match_date)].filter(Boolean).join(', ')}</span></>}
+        {m.stage === 'final' && <strong>Final</strong>}
+      </div>
+      <MatchHero as="h1" large enter home={home} away={away} score={score} kick={clock(m.match_time, true)} pens={pens} latest={state === 'playing' ? latestGoal(m, goals) : null} />
+    </>
+  );
 
   return (
-    <>
-      <section className="card match-card">
-        <p className="eyebrow">{t?.name}{m.stage === 'final' ? ' · Final' : ''}</p>
-
-        <div className="match-teams">
-          <div className="match-side">{badge(home)}<strong>{home?.name}</strong></div>
-          <div className="match-score">
-            {played ? <>{m.home_score}<span>–</span>{m.away_score}</> : <span className="vs-big">vs</span>}
+    <div className="page">
+      <Top name={t.name} on="/" tid={tid} back={[tid ? `/?t=${tid}` : '/', 'All matches']} hero={hero} />
+      <main className="main">
+        <div className="cols stack wide" style={{ '--gap': '64px' }}>
+          {state === 'next' ? (
+            <div className="stack wide next-left">
+              {button}
+              {before && (
+                <section>
+                  <h2 className="h2">Last time they met</h2>
+                  <h3 className="day" style={{ paddingTop: 8 }}>{longDay(before.match_date)}</h3>
+                  <MatchRow m={before} teamById={teamById} goals={goals} />
+                </section>
+              )}
+            </div>
+          ) : (
+            <section className="w17">
+              <h2 className="h2">Goals</h2>
+              {list.length === 0 && <p className="quiet">{score.home + score.away > 0 ? 'No scorers were saved for this match.' : state === 'playing' ? 'No goals yet.' : 'No goals in this match.'}</p>}
+              <ol className="goals sides">
+                {list.map((g) => (
+                  <li key={g.key} className={g.side}>
+                    {known && <span className="at">{g.at}</span>}
+                    <TeamLogo team={g.side === 'home' ? home : away} size={30} wide={34} />
+                    <span className="who">{g.who}{!g.own && <small>Assist: {g.assist || '-'}</small>}</span>
+                  </li>
+                ))}
+              </ol>
+              {!known && list.length > 0 && <p className="quiet" style={{ paddingTop: 10 }}>Not every goal of this match has its scorer saved.</p>}
+            </section>
+          )}
+          {state !== 'next' && <div className="only-phone">{button}</div>}
+          <div className={state === 'next' ? 'stack w14' : 'stack'}>
+            <section className="stack"><h2 className="h2">Squads</h2><Squads home={home} away={away} squads={squads} /></section>
+            {state !== 'next' && <div className="only-desk">{button}</div>}
           </div>
-          <div className="match-side">{badge(away)}<strong>{away?.name}</strong></div>
         </div>
-
-        <p className="muted match-meta">
-          {fmtDate(m.match_date)}{m.match_time ? ` · ${m.match_time.slice(0, 5)}` : ''}{m.venue ? ` · ${m.venue}` : ''}
-        </p>
-
-        {played && (
-          <div className="scorer-cols">
-            <div>
-              <small>{home?.name}</small>
-              {scorers.home.length ? scorers.home.map((n, i) => <span key={i} className="goal">⚽ {n}</span>) : <span className="muted small">No scorers listed</span>}
-            </div>
-            <div>
-              <small>{away?.name}</small>
-              {scorers.away.length ? scorers.away.map((n, i) => <span key={i} className="goal">⚽ {n}</span>) : <span className="muted small">No scorers listed</span>}
-            </div>
-          </div>
-        )}
-
-        {played && (
-          <a
-            className="btn share-btn"
-            href={whatsappLink({ tournament: t?.name, home, away, match: m, scorers, siteUrl: siteUrl() })}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Share on WhatsApp
-          </a>
-        )}
-      </section>
-
-      <p className="center"><Link href={`/?t=${m.tournament_id}`} className="pill">Back to the league</Link></p>
-    </>
+      </main>
+      <BottomNav on="/" tid={tid} />
+      {t.status !== 'finished' && <KeepFresh tid={t.id} stamp={stampOf(t, matches, goals)} playing={state === 'playing'} />}
+    </div>
   );
 }
